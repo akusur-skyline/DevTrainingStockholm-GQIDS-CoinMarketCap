@@ -8,8 +8,8 @@
 	<PropertyGroup>
 		<DataMinerType>AdHocDataSource</DataMinerType>
 		<GenerateDataMinerPackage>True</GenerateDataMinerPackage>
-		<MinimumRequiredDmVersion>10.6.11.0</MinimumRequiredDmVersion>
-		<MinimumRequiredDmWebVersion>10.6.11 (CU0)</MinimumRequiredDmWebVersion>
+		<MinimumRequiredDmVersion>10.6.0</MinimumRequiredDmVersion>
+		<MinimumRequiredDmWebVersion>10.6.0 (CU0)</MinimumRequiredDmWebVersion>
 		<Version>1.0.0</Version>
 		<VersionComment>Initial Version</VersionComment>
 	</PropertyGroup>
