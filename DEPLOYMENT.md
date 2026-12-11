@@ -39,5 +39,6 @@ The Skyline tools are pinned in the `env` section of the workflow (`PACKAGER_VER
 | *DATAMINER_DEPLOY_KEY is missing* | Add the secret, then re-run the failed run. |
 | The upload or deploy is rejected | The key is invalid or belongs to another DataMiner System. Create a new key for the right system and update the secret. |
 | The deploy times out after 900 seconds | The DataMiner System must be online and connected to dataminer.services. If it is only slow, raise `--deploy-timeout-in-seconds` in the workflow. |
+| *Deployment Failed with status Error* a few seconds after the deploy starts | DataMiner refused to install the package, most often because the DataMiner System is older than `MinimumRequiredDmVersion` (10.6.9.0) or `MinimumRequiredDmWebVersion` (10.6.9 (CU0)) in `CoinMarketCapDataSources/CoinMarketCapDataSources.csproj`. That is the first version where the GQI DxM injects `IGQIDMSInterface` into the data source constructors. Upgrade the system, or check the deployment in the dataminer.services admin app for the exact reason. |
 | *Expected exactly one .dmapp* or *Expected 1 package(s)* | The build did not produce exactly one package. Check the build step log. |
 | A tag does not start a run | Only tags with four numbers (`A.B.C.D`) are built. |
