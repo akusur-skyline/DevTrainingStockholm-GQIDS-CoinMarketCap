@@ -1,6 +1,6 @@
 name: Deploy to DataMiner
 
-# Builds the connector package and deploys it to the DataMiner System that the
+# Builds the ad hoc data source package and deploys it to the DataMiner System that the
 # DATAMINER_DEPLOY_KEY repository secret belongs to. One-time setup: see DEPLOYMENT.md.
 
 on:
@@ -22,8 +22,9 @@ env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   PACKAGER_VERSION: '6.7.1'
+  CATALOG_UPLOAD_VERSION: '4.4.2'
   DEPLOY_VERSION: '4.1.0'
-  UPLOAD_URL: https://api.dataminer.services/api/key-artifact-upload/v1-0/private/artifact
+  PROJECT_PATH: CoinMarketCapDataSources/CoinMarketCapDataSources.csproj
 
 jobs:
   deploy:
@@ -57,6 +58,7 @@ jobs:
         run: |
           $tools = @(
             @{ Id = 'Skyline.DataMiner.CICD.Tools.Packager'; Version = $env:PACKAGER_VERSION },
+            @{ Id = 'Skyline.DataMiner.CICD.Tools.CatalogUpload'; Version = $env:CATALOG_UPLOAD_VERSION },
             @{ Id = 'Skyline.DataMiner.CICD.Tools.DataMinerDeploy'; Version = $env:DEPLOY_VERSION }
           )
           foreach ($tool in $tools) {
@@ -79,85 +81,65 @@ jobs:
             $version = $env:REF_NAME
           }
           else {
-            [xml]$protocol = Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'protocol.xml') -Raw
-            $base = ([string]$protocol.Protocol.Version).Trim()
-            if ($base -notmatch '^\d+\.\d+\.\d+\.\d+$') {
-              throw "The protocol.xml version '$base' is not a four-part version (A.B.C.D)."
+            [xml]$project = Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $env:PROJECT_PATH) -Raw
+            $declared = @($project.Project.PropertyGroup | Where-Object { $_.Version } | ForEach-Object { [string]$_.Version })
+            $base = if ($declared) { $declared[0].Trim() } else { '' }
+            if ($base -notmatch '^(\d+)\.(\d+)\.(\d+)') {
+              throw "$($env:PROJECT_PATH) has no <Version> that starts with A.B.C (found '$base')."
             }
-            $version = "${base}_B$($env:RUN_NUMBER)"
+            $version = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$($env:RUN_NUMBER)"
           }
           Write-Host "Version: $version"
           "version=$version" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
 
-      - name: Create the .dmprotocol package
+      - name: Build the data source package
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PACKAGES_DIR: ${{ runner.temp }}\packages
         run: |
+          dotnet build $env:PROJECT_PATH --configuration Release "-p:Version=$env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE." }
+
+          $outputDir = Join-Path (Split-Path -Parent $env:PROJECT_PATH) 'bin/Release'
+          $built = @(Get-ChildItem -LiteralPath $outputDir -Recurse -Filter '*.dmapp' -File | Where-Object { $_.Directory.Name -eq 'DataMinerBuild' })
+          if ($built.Count -ne 1) { throw "Expected exactly one .dmapp under $outputDir but found $($built.Count)." }
+
           New-Item -ItemType Directory -Force -Path $env:PACKAGES_DIR | Out-Null
-          dataminer-package-create dmprotocol $env:GITHUB_WORKSPACE --output $env:PACKAGES_DIR --name 'DevTrainingStockholm-C-HttpCoinMarketCap' --version-override $env:VERSION
-          if ($LASTEXITCODE -ne 0) { throw "dataminer-package-create failed with exit code $LASTEXITCODE." }
+          Copy-Item -LiteralPath $built[0].FullName -Destination $env:PACKAGES_DIR
 
       - name: Upload to dataminer.services and deploy
         env:
           DATAMINER_CATALOG_TOKEN: ${{ secrets.DATAMINER_DEPLOY_KEY }}
           VERSION: ${{ steps.version.outputs.version }}
           PACKAGES_DIR: ${{ runner.temp }}\packages
+          EXPECTED_PACKAGES: '1'
         run: |
-          $packages = @(Get-ChildItem -LiteralPath $env:PACKAGES_DIR -File -Filter '*.dmprotocol')
-          if ($packages.Count -ne 1) {
-            throw "Expected 1 .dmprotocol in $($env:PACKAGES_DIR) but found $($packages.Count): $($packages.Name -join ', ')"
+          $packages = @(Get-ChildItem -LiteralPath $env:PACKAGES_DIR -File | Where-Object { $_.Extension -in '.dmapp', '.dmprotocol' })
+          if ($packages.Count -ne [int]$env:EXPECTED_PACKAGES) {
+            throw "Expected $($env:EXPECTED_PACKAGES) package(s) in $($env:PACKAGES_DIR) but found $($packages.Count): $($packages.Name -join ', ')"
           }
-          $package = $packages[0]
 
-          [xml]$protocol = Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'protocol.xml') -Raw
-          $protocolName = ([string]$protocol.Protocol.Name).Trim()
-          if (-not $protocolName) { throw 'protocol.xml has no <Name>.' }
+          $rows = @()
+          foreach ($package in $packages) {
+            Write-Host "::group::Upload $($package.Name)"
+            $output = @(dataminer-catalog-upload --path-to-artifact $package.FullName)
+            $exitCode = $LASTEXITCODE
+            $output | ForEach-Object { Write-Host $_ }
+            Write-Host '::endgroup::'
+            if ($exitCode -ne 0) { throw "Uploading $($package.Name) failed with exit code $exitCode." }
 
-          # The upload API rejects DataMiner build versions such as 1.0.0.1_B7 with BadRequest "version",
-          # so dataminer-catalog-upload cannot be used for them. The version label below only names the
-          # uploaded artifact; the connector is installed with the version inside the package ($env:VERSION).
-          $labels = @(if ($env:VERSION -match '^(?<base>\d+\.\d+\.\d+\.\d+)_B(?<build>\d+)$') {
-            "$($Matches.base)-B$($Matches.build)"
-            $Matches.base
+            $match = [regex]::Match(($output -join "`n"), '"artifactId"\s*:\s*"(?<id>[0-9a-fA-F-]{36})"')
+            if (-not $match.Success) { throw "The upload of $($package.Name) did not report an artifact ID." }
+            $artifactId = $match.Groups['id'].Value
+
+            Write-Host "::group::Deploy $($package.Name) (artifact $artifactId)"
+            dataminer-package-deploy from-volatile --artifact-id $artifactId --deploy-timeout-in-seconds 900
+            $exitCode = $LASTEXITCODE
+            Write-Host '::endgroup::'
+            if ($exitCode -ne 0) { throw "Deploying $($package.Name) failed with exit code $exitCode." }
+
+            $rows += "| $($package.Name) | $($env:VERSION) | $artifactId |"
           }
-          else {
-            $env:VERSION
-          })
 
-          $artifactId = $null
-          $uploadLabel = $null
-          foreach ($label in $labels) {
-            Write-Host "Uploading $($package.Name) as '$protocolName' version label '$label'"
-            $response = Invoke-WebRequest -Uri $env:UPLOAD_URL -Method Post -SkipHttpErrorCheck `
-              -Headers @{ 'Ocp-Apim-Subscription-Key' = $env:DATAMINER_CATALOG_TOKEN } `
-              -Form @{ name = $protocolName; version = $label; contentType = 'Connector'; file = $package }
-            $body = [string]$response.Content
-
-            if ($response.StatusCode -eq 400 -and $body -match 'version') {
-              Write-Host "::warning::The upload API rejected version label '$label': $body"
-              continue
-            }
-            if ($response.StatusCode -lt 200 -or $response.StatusCode -ge 300) {
-              throw "Uploading $($package.Name) failed with HTTP $($response.StatusCode): $body"
-            }
-
-            $artifactId = [string]($body | ConvertFrom-Json).artifactId
-            if ($artifactId -notmatch '^[0-9a-fA-F-]{36}$') { throw "The upload of $($package.Name) did not return an artifact ID: $body" }
-            $uploadLabel = $label
-            break
-          }
-          if (-not $artifactId) { throw "The upload API rejected every version label: $($labels -join ', ')." }
-
-          Write-Host "::group::Deploy $($package.Name) (artifact $artifactId)"
-          dataminer-package-deploy from-volatile --artifact-id $artifactId --deploy-timeout-in-seconds 900
-          $exitCode = $LASTEXITCODE
-          Write-Host '::endgroup::'
-          if ($exitCode -ne 0) { throw "Deploying $($package.Name) failed with exit code $exitCode." }
-
-          $summary = @(
-            '### Deployed to DataMiner', '',
-            '| Package | Connector version | Upload label | Artifact ID |', '| --- | --- | --- | --- |',
-            "| $($package.Name) | $($env:VERSION) | $uploadLabel | $artifactId |"
-          )
+          $summary = @('### Deployed to DataMiner', '', '| Package | Version | Artifact ID |', '| --- | --- | --- |') + $rows
           $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
