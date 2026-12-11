@@ -14,12 +14,12 @@ Changing script, library, or class names breaks existing query references.
 
 ## Supported environment and packages
 
-- Baseline: **DataMiner 10.6.11 [CU0] and DataMiner Web 10.6.11 [CU0]**;
-  **GQI DxM must be enabled**. No legacy SLAnalyticsTypes runtime support.
+- Baseline: **DataMiner 10.6.9 [CU0] and DataMiner Web 10.6.9 [CU0]**, the first versions that inject
+  `IGQIDMSInterface` into the data source constructors; **GQI DxM must be enabled**. No legacy SLAnalyticsTypes runtime support.
 - .NET Framework 4.8, **AnyCPU** (the SDK defaults to x86, unsuitable for GQI DxM).
 - Official `Skyline.DataMiner.Sdk` **2.7.0**; original project template:
   `dataminer-gqi-ad-hoc-data-source-project`.
-- `Skyline.DataMiner.Core.GQI.Extensions` **1.5.0**.
+- `Skyline.DataMiner.Core.GQI.Extensions` **1.3.0**, the API version that matches that baseline.
 - `Skyline.DataMiner.Core.DataMinerSystem.Common` **1.2.1.3**.
 - Skyline C# analyzer **2.2.0**, SecureCoding analyzer **3.0.1**.
 - No Automation API package or namespace is used. Core GQI transitively uses
@@ -29,7 +29,7 @@ Changing script, library, or class names breaks existing query references.
   were removed. The deployed GQI source and library references use Core GQI only.
 
 The [Core API documentation](https://aka.dataminer.services/GQI-extension-API)
-and [package compatibility matrix](https://www.nuget.org/packages/Skyline.DataMiner.Core.GQI.Extensions/1.5.0)
+and [package compatibility matrix](https://www.nuget.org/packages/Skyline.DataMiner.Core.GQI.Extensions/1.3.0)
 establish this baseline. Do not upgrade the GQI package without checking the matrix.
 
 ## Inputs and selection

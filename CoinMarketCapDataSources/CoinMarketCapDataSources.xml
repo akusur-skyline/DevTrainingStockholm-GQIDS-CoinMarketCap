@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <DMSScript options="272" xmlns="http://www.skyline.be/automation">
 	<Name>CoinMarketCapDataSources</Name>
-	<Description>Cached cryptocurrency listings and categories from Exercise HTTP CoinMarketCap 1.0.0.1. Requires DataMiner and Web 10.6.11 with GQI DxM enabled.</Description>
+	<Description>Cached cryptocurrency listings and categories from Exercise HTTP CoinMarketCap 1.0.0.1. Requires DataMiner and Web 10.6.9 with GQI DxM enabled.</Description>
 	<Type>Automation</Type>
 	<Author></Author>
 	<CheckSets>FALSE</CheckSets>
