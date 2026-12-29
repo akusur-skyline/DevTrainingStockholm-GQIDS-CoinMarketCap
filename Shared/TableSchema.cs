@@ -1,21 +1,20 @@
-namespace CoinMarketCapDataSources
+namespace CoinMarketCap.Shared
 {
     using System;
     using System.Globalization;
     using System.Linq;
-
-    using Skyline.DataMiner.Core.GQI.Extensions;
+    using Skyline.DataMiner.Analytics.GenericInterface;
 
     internal sealed class TableSchema
     {
         internal static readonly TableSchema Listings = new TableSchema(
             1000,
-            new[] { "Id", "Name", "Symbol", "Rank", "PriceUsd", "MarketCapUsd", "Volume24hUsd", "Change24hPercent", "LastUpdated" },
+            new[] { "Id", "Name", "Symbol", "Rank", "Price Usd", "MarketCap Usd", "Volume 24h Usd", "Change 24h Percent", "Last Updated" },
             new[] { false, false, false, true, true, true, true, true, false });
 
         internal static readonly TableSchema Categories = new TableSchema(
             1100,
-            new[] { "Id", "Name", "Title", "TokenCount", "MarketCapUsd", "Volume24hUsd", "Change24hPercent" },
+            new[] { "Id", "Name", "Title", "Token Count", "MarketCap Usd", "Volume 24h Usd", "Change 24h Percent" },
             new[] { false, false, false, true, true, true, true });
 
         private readonly string[] names;
@@ -30,12 +29,10 @@ namespace CoinMarketCapDataSources
 
         internal int TableId { get; }
 
-        internal GQIColumn[] GetColumns()
-        {
-            return new GQIColumn[] { new GQIIntColumn("AgentId"), new GQIIntColumn("ElementId"), new GQIStringColumn("ElementName") }
-                .Concat(names.Select((name, index) => numeric[index] ? (GQIColumn)new GQIDoubleColumn(name) : new GQIStringColumn(name)))
+        internal GQIColumn[] GetColumns() =>
+            new GQIColumn[] { new GQIIntColumn("AgentId"), new GQIIntColumn("ElementId"), new GQIStringColumn("ElementName") }
+                .Concat(names.Select((name, i) => numeric[i] ? (GQIColumn)new GQIDoubleColumn(name) : new GQIStringColumn(name)))
                 .ToArray();
-        }
 
         internal GQIRow Map(ElementIdentity element, object[] values)
         {
@@ -45,11 +42,10 @@ namespace CoinMarketCapDataSources
             }
 
             var cells = new object[] { element.AgentId, element.ElementId, element.Name }
-                .Concat(values.Select((value, index) => numeric[index] ? ReadNumber(value) : ReadString(value)))
-                .Select(value => new GQICell { Value = value })
-                .ToArray();
-            // A length-prefixed raw ID is injective, including IDs containing separators.
-            var key = element.Key + "/" + TableId.ToString(CultureInfo.InvariantCulture) + "/" + id.Length.ToString(CultureInfo.InvariantCulture) + ":" + id;
+                .Concat(values.Select((value, i) => numeric[i] ? ReadNumber(value) : ReadString(value)))
+                .Select(value => new GQICell { Value = value }).ToArray();
+            var key = element.Key + "/" + TableId.ToString(CultureInfo.InvariantCulture) + "/" +
+                id.Length.ToString(CultureInfo.InvariantCulture) + ":" + id;
             return new GQIRow(key, cells);
         }
 
@@ -60,7 +56,7 @@ namespace CoinMarketCapDataSources
                 return null;
             }
 
-            return value is string ? value : throw new InvalidOperationException("Cached string column contains a non-string value.");
+            return value is string ? value : throw new InvalidOperationException("Cached text column contains a non-string value.");
         }
 
         private static object ReadNumber(object value)

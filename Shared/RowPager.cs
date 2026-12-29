@@ -1,9 +1,8 @@
-namespace CoinMarketCapDataSources
+namespace CoinMarketCap.Shared
 {
     using System;
     using System.Collections.Generic;
-
-    using Skyline.DataMiner.Core.GQI.Extensions;
+    using Skyline.DataMiner.Analytics.GenericInterface;
 
     internal sealed class RowPager : IDisposable
     {

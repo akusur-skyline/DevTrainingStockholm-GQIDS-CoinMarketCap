@@ -1,11 +1,11 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
 <DMSScript options="272" xmlns="http://www.skyline.be/automation">
-	<Name>CoinMarketCapDataSources</Name>
-	<Description>Cached cryptocurrency listings and categories from Exercise HTTP CoinMarketCap 1.0.0.1. Requires DataMiner and Web 10.6.9 with GQI DxM enabled.</Description>
+	<Name>CoinMarketCap.Categories</Name>
+	<Description>Reads categories cached in table 1100 of Exercise HTTP CoinMarketCap elements.</Description>
 	<Type>Automation</Type>
 	<Author></Author>
 	<CheckSets>FALSE</CheckSets>
-	<Folder></Folder>
+	<Folder>CoinMarketCap</Folder>
 
 	<Protocols>
 	</Protocols>
@@ -18,10 +18,9 @@
 
 	<Script>
 		<Exe id="1" type="csharp">
-			<Value><![CDATA[[Project:CoinMarketCapDataSources]]]></Value>
-			<!--<Param type="debug">true</Param>-->
+			<Value><![CDATA[[Project:CoinMarketCap.Categories]]]></Value>
 			<Param type="preCompile">true</Param>
-			<Param type="libraryName">CoinMarketCapDataSources</Param>
+			<Param type="libraryName">CoinMarketCapCategories</Param>
 			<Message></Message>
 		</Exe>
 	</Script>
